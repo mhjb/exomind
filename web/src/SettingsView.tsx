@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AppConfig, AppStatus } from '../../shared/types';
+import { PROMPTS, type PromptDef } from '../../shared/prompts';
 import { api } from './api';
 import { Icon } from './icons';
 import { toast } from './App';
@@ -137,6 +138,27 @@ export function SettingsView({ status, onSaved }: { status: AppStatus | null; on
         </fieldset>
 
         <fieldset>
+          <legend>Prompts</legend>
+          <small>
+            Everything the app asks the models. Edits take effect from the next item processed; existing notes aren't rewritten. Words in <code>{'{{double braces}}'}</code> are filled in by the app, and
+            a passage between <code>{'{{#name}}'}</code> and <code>{'{{/name}}'}</code> is left out when that value is blank.
+          </small>
+          {[...new Set(PROMPTS.map((p) => p.group))].map((group) => (
+            <div className="prompt-group" key={group}>
+              <h3>{group}</h3>
+              {PROMPTS.filter((p) => p.group === group).map((p) => (
+                <PromptField key={p.id} def={p} value={cfg.prompts?.[p.id]} onChange={(v) => {
+                  const prompts = { ...cfg.prompts };
+                  if (v === undefined || v.trim() === p.default.trim()) delete prompts[p.id];
+                  else prompts[p.id] = v;
+                  set('prompts', prompts);
+                }} />
+              ))}
+            </div>
+          ))}
+        </fieldset>
+
+        <fieldset>
           <legend>Spending</legend>
           <div className="row">
             <span>Monthly budget</span>
@@ -236,5 +258,40 @@ export function SettingsView({ status, onSaved }: { status: AppStatus | null; on
         </div>
       </form>
     </div>
+  );
+}
+
+function PromptField({ def, value, onChange }: { def: PromptDef; value: string | undefined; onChange: (v: string | undefined) => void }) {
+  const edited = value !== undefined;
+  const text = value ?? def.default;
+  return (
+    <details className="prompt" open={edited || undefined}>
+      <summary>
+        {def.label}
+        {edited && <span className="pill">Edited</span>}
+      </summary>
+      <div className="prompt-body">
+        <small>{def.help}</small>
+        <textarea rows={Math.min(18, Math.max(3, text.split('\n').length + 1))} value={text} onChange={(e) => onChange(e.target.value)} spellCheck={false} />
+        {def.vars.length > 0 && (
+          <dl className="prompt-vars">
+            {def.vars.map((v) => (
+              <div key={v.name}>
+                <dt>
+                  <code>{`{{${v.name}}}`}</code>
+                </dt>
+                <dd>{v.help}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {def.parsed && <small className="prompt-parsed">{def.parsed}</small>}
+        <div>
+          <button type="button" className="btn btn-sm" disabled={!edited} onClick={() => onChange(undefined)}>
+            Reset to default
+          </button>
+        </div>
+      </div>
+    </details>
   );
 }

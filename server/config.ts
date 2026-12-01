@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AppConfig } from '../shared/types.ts';
+import { PROMPT_DEFAULTS, cleanPromptOverrides, renderPrompt, type PromptId } from '../shared/prompts.ts';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -51,6 +52,7 @@ const DEFAULTS: AppConfig = {
   cloudflareKvNamespaceId: '',
   cloudflareApiToken: '',
   shareBaseUrl: '',
+  prompts: {},
 };
 
 let current: AppConfig = load();
@@ -80,6 +82,7 @@ function load(): AppConfig {
   if (!cfg.cloudflareApiToken && process.env.CLOUDFLARE_API_TOKEN) cfg.cloudflareApiToken = process.env.CLOUDFLARE_API_TOKEN;
   if (!cfg.cloudflareAccountId && process.env.CLOUDFLARE_ACCOUNT_ID) cfg.cloudflareAccountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   cfg.vaultPath = expandHome(cfg.vaultPath);
+  cfg.prompts = cleanPromptOverrides(cfg.prompts);
   return cfg;
 }
 
@@ -96,9 +99,16 @@ export function saveConfig(patch: Partial<AppConfig>): AppConfig {
   const next = { ...current, ...patch };
   if (patch.vaultPath) next.vaultPath = expandHome(patch.vaultPath);
   next.pollMinutes = Math.max(1, Number(next.pollMinutes) || DEFAULTS.pollMinutes);
+  next.prompts = cleanPromptOverrides(next.prompts);
   current = next;
   fs.writeFileSync(CONFIG_FILE, JSON.stringify(current, null, 2));
   return current;
+}
+
+/** A prompt as edited in Settings (or its default), with its {{variables}} filled in. */
+export function prompt(id: PromptId, vars: Record<string, string | number> = {}): string {
+  const edited = current.prompts?.[id];
+  return renderPrompt(edited?.trim() ? edited : PROMPT_DEFAULTS[id], vars);
 }
 
 /** Config safe to send to the browser. */

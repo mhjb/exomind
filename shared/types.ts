@@ -1,3 +1,4 @@
+import type { PromptOverrides } from './prompts.ts';
 // Types shared between the server and the web UI.
 
 export interface Connection {
@@ -110,6 +111,7 @@ export interface QueueItem {
 }
 
 export interface AppConfig {
+  prompts: PromptOverrides; // edited prompts by id; missing ones use the defaults in shared/prompts.ts
   playlistUrl: string;
   pollMinutes: number;
   autoPoll: boolean;

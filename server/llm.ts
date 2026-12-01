@@ -1,4 +1,4 @@
-import { getConfig } from './config.ts';
+import { getConfig, prompt } from './config.ts';
 import { complete, type CallCtx } from './models.ts';
 import { fmtTime, transcriptForModel } from './transcript.ts';
 import type { TranscriptSegment } from '../shared/types.ts';
@@ -33,23 +33,10 @@ export type { CallCtx } from './models.ts';
 // ---------------- summarising ----------------
 
 function summarySystem(existingTags: string[], article = false) {
-  const about = getConfig().aboutMe.trim();
-  return [
-    article
-      ? 'You distil articles and essays into notes for a personal knowledge base.'
-      : 'You distil talks, interviews and podcasts into notes for a personal knowledge base.',
-    article
-      ? 'Be faithful to the source: represent the author\'s views accurately, distinguish them from views the author reports or argues against, attribute claims to whoever makes them, and do not add outside facts or opinions.'
-      : 'Be faithful to the source: represent the speakers\' views accurately, attribute claims to whoever makes them, and do not add outside facts or opinions.',
-    article
-      ? 'The text was extracted automatically from a web page and may include stray captions, sign-up prompts or navigation; ignore anything that is not part of the article.'
-      : 'Auto-generated captions mis-hear names and technical terms; silently correct obvious errors using the title, description and context.',
-    'Write in clear, plain prose, using British/NZ spelling.',
-    about ? `About the reader (use only to judge what is worth noticing, never to slant the content): ${about}` : '',
-    existingTags.length ? `Tags already used in the vault: ${existingTags.join(', ')}` : '',
-  ]
-    .filter(Boolean)
-    .join('\n\n');
+  return prompt(article ? 'summarySystemArticle' : 'summarySystemVideo', {
+    aboutMe: getConfig().aboutMe.trim(),
+    existingTags: existingTags.join(', '),
+  });
 }
 
 function sourceHeader(s: SourceInfo) {
@@ -85,7 +72,7 @@ export async function summarise(src: SourceInfo, paras: TranscriptSegment[], exi
         model: getConfig().model,
         maxTokens: 6000,
         system,
-        user: `${sourceHeader(src)}\n\nThis is part ${i + 1} of ${chunks.length} of the ${textName}. Take detailed notes: the claims and arguments in order, with ${marker} markers, plus any verbatim quotable lines with their markers.\n\n<${textName}_part>\n${c}\n</${textName}_part>`,
+        user: `${sourceHeader(src)}\n\n${prompt('summaryPart', { part: i + 1, parts: chunks.length, textName, marker })}\n\n<${textName}_part>\n${c}\n</${textName}_part>`,
         kind: 'summary-part',
         ctx,
       });
@@ -96,13 +83,13 @@ export async function summarise(src: SourceInfo, paras: TranscriptSegment[], exi
 
   const body = paras.length
     ? `<${textName}>\n${transcript}\n</${textName}>`
-    : '(No transcript was available. Work from the title, description and chapters only, keep the summary short, and leave quotes empty.)';
+    : prompt('summaryNoTranscript');
 
   const res = await complete({
     model: getConfig().model,
     maxTokens: 12000,
     system,
-    user: `${sourceHeader(src)}\n\n${body}\n\n${article ? ARTICLE_FORMAT : NOTE_FORMAT}`,
+    user: `${sourceHeader(src)}\n\n${body}\n\n${prompt(article ? 'summaryFormatArticle' : 'summaryFormatVideo')}`,
     kind: 'summary',
     ctx,
   });
@@ -116,64 +103,9 @@ export async function summarise(src: SourceInfo, paras: TranscriptSegment[], exi
   return out;
 }
 
-// The summary is requested as plain Markdown in fixed sections. Models write this far more reliably
-// than long structured tool calls, which leaked "<item>" and "<parameter>" markup into the fields.
-const NOTE_FORMAT = `Write the note as plain Markdown using exactly these headings, in this order, with nothing before the first heading or after the last section. No XML, HTML or code fences.
-
-## Gist
-One or two sentences: the core of what this source argues or offers.
-
-## Summary
-- 6–14 substantive bullets in the order the material unfolds. State the actual claims, arguments and examples, never "the speaker discusses X".
-
-## Key ideas
-- **Short name of the idea** — 1–3 sentences explaining it. (3–6 of the most important or original ideas.)
-
-## Quotes
-- "Verbatim line from the transcript" — Speaker name [m:ss]
-(2–5 memorable lines, using the nearest [m:ss] marker. Write "None" if there is no transcript.)
-
-## People
-- Full name of each person featured or substantively discussed, spelling corrected. Mark everyone who speaks in the source itself (host, guest, lecturer, panellist) by adding " (speaks)", e.g. "Jane Smith (speaks)". List them first.
-
-## Works
-- Books, papers, films, projects or organisations substantively referenced, e.g. "Title (Author)".
-
-## Tags
-3–8 topical tags, lowercase-hyphenated, comma-separated on one line. Reuse existing vault tags where they fit.
-
-## Questions
-- 2–4 open questions this raises, worth further thought.`;
-
-// The same note shape for articles: paragraph markers instead of timestamps, authors instead of speakers.
-const ARTICLE_FORMAT = NOTE_FORMAT.replace(
-  /## Gist\n[\s\S]*$/,
-  `## Gist
-One or two sentences: the core of what this article argues or offers.
-
-## Summary
-- 6–14 substantive bullets in the order the argument unfolds. State the actual claims, arguments and examples, never "the author discusses X".
-
-## Key ideas
-- **Short name of the idea** — 1–3 sentences explaining it. (3–6 of the most important or original ideas.)
-
-## Quotes
-- "Verbatim sentence from the article" — Author name [¶n]
-(2–5 memorable lines, copied exactly, with the [¶n] marker of the paragraph they come from. Attribute a line to the person who said or wrote it, which may be someone the author quotes.)
-
-## People
-- Full name of each person featured or substantively discussed. Mark the article's author(s) by adding " (writes)", e.g. "Jane Smith (writes)", and list them first.
-
-## Works
-- Books, papers, films, projects or organisations substantively referenced, e.g. "Title (Author)".
-
-## Tags
-3–8 topical tags, lowercase-hyphenated, comma-separated on one line. Reuse existing vault tags where they fit.
-
-## Questions
-- 2–4 open questions this raises, worth further thought.`,
-);
-
+// The summary is requested as plain Markdown in fixed sections (the note-format prompts in
+// shared/prompts.ts). Models write this far more reliably than long structured tool calls, which
+// leaked "<item>" and "<parameter>" markup into the fields.
 const MARKUP = /<\/?(?:item|group|parameter|invoke|function_calls|antml:[a-z_]+|idea|explanation|quote|speaker|seconds|tags|summary|key_ideas|quotes|people|works|questions|gist)\b[^>]*>/gi;
 
 function bulletLines(section: string): string[] {
@@ -330,13 +262,6 @@ export interface Candidate {
   people?: string;
 }
 
-const CONNECT_SYSTEM =
-  'You maintain the links in a personal knowledge base. Given a new note and a shortlist of existing notes, pick only the connections a thoughtful reader would genuinely value — usually 0–6. Prefer substantive intellectual links (agreement, disagreement, one illuminating the other, the same concept under different names) over surface topical overlap. It is fine to return none.';
-
-const CONNECT_FORMAT = `Reply with one line per connection and nothing else, in exactly this form:
-- slug-of-existing-note | strength | one sentence naming the specific link
-Strength is 3 (directly in dialogue), 2 (clearly related) or 1 (suggestive). The reason must name the specific link (a shared argument, a tension, one extends or answers the other), not just "both are about X". Use slugs exactly as given. If nothing is worth linking, reply with the single word: none`;
-
 export async function findConnections(note: { title: string; text: string }, candidates: Candidate[], ctx: CallCtx = {}) {
   if (!candidates.length) return [];
   const list = candidates
@@ -345,8 +270,8 @@ export async function findConnections(note: { title: string; text: string }, can
         `<note slug="${c.slug}">\nTitle: ${c.title}${c.channel ? ` (${c.channel})` : ''}\nTags: ${c.tags.join(', ')}\nGist: ${c.gist || ''}\nIdeas: ${c.ideas}${c.people ? `\nPeople: ${c.people}` : ''}\n</note>`,
     )
     .join('\n');
-  const user = `<new_note>\nTitle: ${note.title}\n${note.text}\n</new_note>\n\n<existing_notes>\n${list}\n</existing_notes>\n\n${CONNECT_FORMAT}`;
-  const res = await complete({ model: getConfig().connectModel || getConfig().model, maxTokens: 3000, system: CONNECT_SYSTEM, user, kind: 'connections', ctx });
+  const user = `<new_note>\nTitle: ${note.title}\n${note.text}\n</new_note>\n\n<existing_notes>\n${list}\n</existing_notes>\n\n${prompt('connectFormat')}`;
+  const res = await complete({ model: getConfig().connectModel || getConfig().model, maxTokens: 3000, system: prompt('connectSystem'), user, kind: 'connections', ctx });
   return parseConnections(res.text, new Set(candidates.map((c) => c.slug)));
 }
 

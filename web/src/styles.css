@@ -624,6 +624,16 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 .count-warn { color: var(--ink); font-weight: 700; }
 .settings .unit { color: var(--muted); margin-left: auto; font-family: var(--mono); font-size: 12px; }
 .settings .row > span:first-child { font-weight: 600; }
+.prompt-group h3 { font-size: 13px; line-height: 18px; font-weight: 600; margin: 6px 0 2px; }
+.settings .prompt { border-top: 1px solid var(--grid); padding: 8px 0; }
+.settings .prompt summary { cursor: pointer; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.settings .prompt-body { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; }
+.settings .prompt textarea { font-family: var(--mono); font-size: 12px; line-height: 18px; resize: vertical; }
+.prompt-vars { margin: 0; display: grid; gap: 2px; font-size: 12.5px; line-height: 18px; }
+.prompt-vars > div { display: flex; gap: 8px; }
+.prompt-vars dt { flex: none; }
+.prompt-vars dd { margin: 0; color: var(--muted); }
+.settings .prompt-parsed { border-left: 4px solid var(--buttercup); padding-left: 8px; color: var(--ink); }
 
 /* ---------- usage ---------- */
 .stat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 24px; margin-bottom: 30px; border-top: 4px solid var(--buttercup); }

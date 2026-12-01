@@ -51,6 +51,7 @@ Open **http://localhost:4747**, go to **Settings** and fill in:
 - **Playlist link.** Create a playlist such as "To synthesise" and set it to **Unlisted**, which lets yt-dlp read it without signing in. Private playlists also work if you choose a browser under *Use cookies from browser*.
 - **An API key.** OpenAI for GPT-6 Luna (the default), or Anthropic if you pick a Claude model. You can use one model for summaries and another for connections.
 - *(optional)* **About you.** A sentence or two that helps the model judge what's worth noticing.
+- *(optional)* **Prompts.** Every prompt the app sends (summaries, connections, the people timeline) can be edited under Settings → Prompts, with a reset to the default beside each. Defaults live in `shared/prompts.ts`.
 
 For development, `npm run dev` serves the live source with hot reload on the same address, http://localhost:4747.
 

@@ -7,7 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { getConfig } from './config.ts';
+import { getConfig, prompt } from './config.ts';
 import { complete } from './models.ts';
 import { peopleGraph } from './people.ts';
 import { allEntries, dirs } from './vault.ts';
@@ -100,21 +100,7 @@ export function moveDates(fromKey: string, toKey: string, name: string) {
 
 // ---------------- filling in ----------------
 
-const SYSTEM = [
-  'You place people on a historical timeline, from your own general knowledge.',
-  'Each person comes with the notes they appear in, only so you can tell which person of that name is meant.',
-  'Be honest about uncertainty through the confidence field rather than by leaving dates out.',
-].join(' ');
-
-const FORMAT = `Reply with exactly one line per person, in the same order, and nothing else:
-<number> | <born> | <died> | <active> | <confidence>
-
-- Years are plain integers. BC years are negative (Aristotle: 3 | -384 | -322 | -340 | high). There is no year 0.
-- died: "living" if they are alive today; "?" if unknown.
-- active: the year they were most active or best known (roughly mid-career). For figures known through tradition (Moses, Homer, Isaiah, the Buddha) give the traditional date, with confidence low or medium.
-- confidence: high (identified, dates well established), medium (identified, dates approximate), low (a guess).
-- Anyone who speaks in a recent video or wrote a recent article was alive then. If you don't know who they are, answer: <n> | ? | living | <year of that note> | low
-- If the name is not one real or traditional human person who can be placed in time (a deity, a fictional character, a group, an institution, a garbled name), answer: <n> | ? | ? | none | none`;
+// The prompts (instructions and reply format) are in shared/prompts.ts and editable in Settings.
 
 type Ctx = { title: string; channel?: string; year?: string; speaks: boolean };
 
@@ -156,8 +142,8 @@ async function dateBatch(people: { id: string; name: string; ctx: Ctx[] }[]) {
   const res = await complete({
     model,
     maxTokens: 16000,
-    system: SYSTEM,
-    user: `<people>\n${list}\n</people>\n\n${FORMAT}`,
+    system: prompt('datesSystem'),
+    user: `<people>\n${list}\n</people>\n\n${prompt('datesFormat')}`,
     kind: 'people-dates',
     ctx: {},
   });
