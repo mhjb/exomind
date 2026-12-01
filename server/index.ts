@@ -296,7 +296,6 @@ app.post(
   }),
 );
 app.put('/api/queue/:id/star', wrap((req) => (starItem(String(req.params.id), req.body?.starred !== false), { ok: true })));
-app.put('/api/queue/:id/invest', wrap((req) => (starItem(String(req.params.id), req.body?.invest !== false, 'invest'), { ok: true })));
 app.post('/api/queue/:id/skip', wrap((req) => (skip(String(req.params.id)), { ok: true })));
 app.post(
   '/api/poll',

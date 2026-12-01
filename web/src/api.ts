@@ -69,7 +69,6 @@ export const api = {
   paste: (id: string, p: { text: string; html?: string; title?: string; author?: string; published?: string }) =>
     req('POST', `/api/queue/${encodeURIComponent(id)}/paste`, p),
   starQueued: (id: string, starred: boolean) => req('PUT', `/api/queue/${encodeURIComponent(id)}/star`, { starred }),
-  investQueued: (id: string, invest: boolean) => req('PUT', `/api/queue/${encodeURIComponent(id)}/invest`, { invest }),
   skip: (id: string) => req('POST', `/api/queue/${encodeURIComponent(id)}/skip`),
   clearQueue: () => req('POST', '/api/queue/clear'),
   poll: () => req('POST', '/api/poll'),

@@ -155,20 +155,6 @@ function QRow({ q, reload }: { q: QueueItem; reload: () => void }) {
   const canStar = q.status !== 'skipped' || !!q.slug;
   const [starred, setStarred] = useState(!!q.starred);
   useEffect(() => setStarred(!!q.starred), [q.starred]);
-  const [invest, setInvest] = useState(!!q.invest);
-  useEffect(() => setInvest(!!q.invest), [q.invest]);
-
-  async function toggleInvest() {
-    const on = !invest;
-    setInvest(on);
-    try {
-      await api.investQueued(q.id, on);
-      reload();
-    } catch (e) {
-      setInvest(!on);
-      toast((e as Error).message, 'error');
-    }
-  }
 
   async function toggleStar() {
     const on = !starred;
@@ -222,17 +208,6 @@ function QRow({ q, reload }: { q: QueueItem; reload: () => void }) {
             title={starred ? 'Starred' : q.status === 'done' ? 'Star this note' : 'Star the note when it’s ready'}
           >
             <Icon name="star" size={15} fill={starred} />
-          </button>
-        )}
-        {canStar && (
-          <button
-            className={cx('q-star', 'q-invest', invest && 'on')}
-            onClick={toggleInvest}
-            aria-pressed={invest}
-            aria-label={invest ? 'Remove the investment tag' : 'Tag “investment”'}
-            title={invest ? 'Tagged “investment”' : q.status === 'done' ? 'Tag this note “investment”' : 'Tag the note “investment” when it’s ready'}
-          >
-            <Icon name="invest" size={15} />
           </button>
         )}
         {q.needsApproval && q.status === 'error' && (

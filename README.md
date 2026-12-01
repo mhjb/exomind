@@ -32,7 +32,7 @@ The model tags every note as it summarises it. You can add tags of your own as w
 
 Your tags are drawn on a yellow ground, and they come first wherever tags are listed: in the note, in the sidebar (under **My tags**, above **Frequent tags**), on the **Tags** page, in the library's tag filter and in the graph's tag highlight. Adding one of the model's tags (say "christianity") by hand moves it into your list on that note, but elsewhere it stays one of the model's, so a single hand-added tag can't turn a hundred notes yellow. Shared pages show only the model's tags.
 
-**investment** is one of your tags too: put it on anything worth weighing when buying or selling shares. In **Queue**, the trend-line button beside a row's star tags the note "investment" as soon as it's written. (It replaced an earlier Investment flag; notes that had the flag were given the tag.) Once a tag is yours the model stops using it, so "investment" only ever means what you've chosen.
+**investment** is one of your tags too: put it on anything worth weighing when buying or selling shares. (It replaced an earlier Investment flag; notes that had the flag were given the tag.) Once a tag is yours the model stops using it, so "investment" only ever means what you've chosen.
 
 ## Setup (once)
 

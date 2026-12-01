@@ -163,7 +163,6 @@ input, textarea { border-radius: 0; }
 .person-star.on svg, .q-star.on svg, .btn-starred svg, .star-inline { fill: var(--buttercup); color: var(--ink); }
 /* In the sidebar's list of starred people every row is starred, so a column of yellow would mean nothing: ink outline */
 .nav-star { color: var(--ink); fill: none; }
-.q-invest.on svg { color: var(--ink); }
 
 /* ---------- library ---------- */
 .library { display: grid; grid-template-columns: minmax(280px, 330px) 1fr; height: 100%; }

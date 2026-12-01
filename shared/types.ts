@@ -107,7 +107,6 @@ export interface QueueItem {
   needsApproval?: boolean; // held back by the per-video cost limit
   approved?: boolean; // user OK'd running it despite the limit
   starred?: boolean; // starred while queued: the note is starred when it's written
-  invest?: boolean; // flagged for investing while queued, the same way
 }
 
 export interface AppConfig {

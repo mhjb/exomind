@@ -11,7 +11,6 @@ import { relatedCandidates } from './search.ts';
 import { articleMarkdown, fmtTime, parseTranscriptMarkdown, textFragmentLink, timeLink, transcriptMarkdown } from './transcript.ts';
 import { allEntries, myTagSet, dirs, findById, getEntry, getSection, readTranscript, uniqueSlug, writeNote, writeTranscript } from './vault.ts';
 import type { Connection, JobKind, NoteMeta, QueueItem } from '../shared/types.ts';
-import { INVEST_TAG } from '../shared/types.ts';
 import { parsePersonEntry, peopleList, personKey } from './names.ts';
 
 export const pipelineEvents = new EventEmitter();
@@ -64,39 +63,24 @@ export function queueSnapshot() {
   // Once the note exists, its own star is the one that counts (it may have been changed in the reader).
   return [...state.items].reverse().map((i) => {
     const e = i.slug ? getEntry(i.slug) : undefined;
-    return e ? { ...i, starred: !!e.meta.starred, invest: !!e.meta.my_tags?.includes(INVEST_TAG) } : i;
+    return e ? { ...i, starred: !!e.meta.starred } : i;
   });
 }
 
-/** A note's own tags with "investment" added or taken away. */
-function withInvest(meta: NoteMeta, on: boolean): NoteMeta {
-  const rest = (meta.my_tags || []).filter((t) => t !== INVEST_TAG);
-  const mine = on ? [...rest, INVEST_TAG] : rest;
-  return { ...meta, my_tags: mine.length ? mine : undefined };
-}
-
-/**
- * Star or unstar a queue item, or tag it "investment" (the queue's investment button). If its note
- * already exists, that's changed too.
- */
-export function starItem(id: string, on: boolean, flag: 'starred' | 'invest' = 'starred') {
+/** Star or unstar a queue item. If its note already exists, that's starred too. */
+export function starItem(id: string, on: boolean) {
   const i = state.items.find((x) => x.id === id);
   if (!i) throw new Error('That queue item is gone.');
-  i[flag] = on || undefined;
+  i.starred = on || undefined;
   const e = i.slug ? getEntry(i.slug) : undefined;
-  if (e && flag === 'starred' && !!e.meta.starred !== on) writeNote(i.slug!, { ...e.meta, starred: on || undefined }, e.body);
-  if (e && flag === 'invest' && !!e.meta.my_tags?.includes(INVEST_TAG) !== on) writeNote(i.slug!, withInvest(e.meta, on), e.body);
+  if (e && !!e.meta.starred !== on) writeNote(i.slug!, { ...e.meta, starred: on || undefined }, e.body);
   saveState();
 }
 
-/** Carry a star or the investment tag given in the queue onto a note that already existed (a duplicate, or a half-finished earlier attempt). */
+/** Carry a star given in the queue onto a note that already existed (a duplicate, or a half-finished earlier attempt). */
 function applyQueuedStar(item: QueueItem) {
-  const e = (item.starred || item.invest) && item.slug ? getEntry(item.slug) : undefined;
-  if (!e) return;
-  let meta = e.meta;
-  if (item.starred && !meta.starred) meta = { ...meta, starred: true };
-  if (item.invest && !meta.my_tags?.includes(INVEST_TAG)) meta = withInvest(meta, true);
-  if (meta !== e.meta) writeNote(item.slug!, meta, e.body);
+  const e = item.starred && item.slug ? getEntry(item.slug) : undefined;
+  if (e && !e.meta.starred) writeNote(item.slug!, { ...e.meta, starred: true }, e.body);
 }
 
 export function pollInfo() {
@@ -396,7 +380,6 @@ async function ingest(item: QueueItem) {
     transcript: transcriptRel,
     transcript_source: v.transcriptSource,
     starred: item.starred || undefined,
-    my_tags: item.invest ? [INVEST_TAG] : undefined,
     connections: [],
   };
   // Write a stub straight away so the note exists even if summarising fails.
@@ -448,7 +431,6 @@ async function ingestArticle(item: QueueItem, a: ArticleData) {
     archived_date: a.archived?.date,
     pasted: a.pasted || undefined,
     starred: item.starred || undefined,
-    my_tags: item.invest ? [INVEST_TAG] : undefined,
     connections: [],
   };
   writeNote(slug, meta, `# ${a.title}\n\n_Summary pending._\n\n## My notes\n\n`);
