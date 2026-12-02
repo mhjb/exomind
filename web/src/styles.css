@@ -702,6 +702,12 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
 .paste-actions { display: flex; align-items: center; gap: 6px; }
 .paste-actions .muted { flex: 1; font-size: 12px; }
 @media (max-width: 640px) { .paste-fields { grid-template-columns: 1fr; } }
+.transcript-form { margin-top: 0; }
+.transcript-form textarea { min-height: 240px; font-family: var(--mono); font-size: 12.5px; }
+.transcript-form-check { display: flex; gap: 8px; align-items: center; font-size: 13px; cursor: pointer; }
+.transcript-form-check input { width: auto; }
+.transcript-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.transcript-empty .muted { margin: 0; }
 
 /* ---------- people graph in a note's side panel ----------
    Dots are ink (muted ink for people only in this note), sized by how many notes they're in;

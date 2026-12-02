@@ -34,6 +34,7 @@ import {
   retry,
   skip,
   pasteArticle,
+  setTranscript,
 } from './pipeline.ts';
 import { search } from './search.ts';
 import { ytdlpVersion } from './youtube.ts';
@@ -201,6 +202,10 @@ app.get(
   }),
 );
 
+app.put(
+  '/api/notes/:slug/transcript',
+  wrap((req) => setTranscript(String(req.params.slug), typeof req.body?.text === 'string' ? req.body.text : '', req.body?.resummarise !== false)),
+);
 app.post('/api/notes/:slug/resummarise', wrap((req) => addNoteJob('resummarise', String(req.params.slug))));
 app.post('/api/notes/:slug/reconnect', wrap((req) => addNoteJob('reconnect', String(req.params.slug))));
 

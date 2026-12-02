@@ -136,3 +136,72 @@ export function articleMarkdown(title: string, url: string, paras: string[]) {
 export function transcriptForModel(paras: TranscriptSegment[], article = false) {
   return paras.map((p) => `[${article ? `¶${p.t}` : fmtTime(p.t)}] ${p.text}`).join('\n');
 }
+
+/**
+ * A transcript the user found elsewhere and pasted (or loaded from a file) into a note.
+ * Takes WebVTT, SRT, YouTube's "Show transcript" copy (a timestamp line, then the words) or
+ * lines starting with [12:34]. Plain text with no timestamps is split into paragraphs and given
+ * times spread evenly over the video's length (or a speaking pace of 150 words a minute), so
+ * quote links land near the right place; `timed` says which it was.
+ */
+export function parsePastedTranscript(raw: string, duration?: number): { paras: TranscriptSegment[]; timed: boolean } {
+  const text = raw.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+
+  // WebVTT or SRT (SRT uses a comma before the milliseconds).
+  if (/^WEBVTT/.test(text) || /\d{1,2}:\d{2}[,.]\d{3}\s*-->/.test(text)) {
+    const segs = parseVtt(text.replace(/(\d{1,2}:\d{2})(?::(\d{2}))?,(\d{3})/g, (_m, a, b, c) => `${a}${b ? ':' + b : ''}.${c}`));
+    if (segs.length) return { paras: toParagraphs(segs), timed: true };
+  }
+
+  // Lines that start with a timestamp: "12:34 words", "[1:02:03] words", or "0:03" alone with the words on the next line.
+  const stamp = /^[\[(]?((?:\d{1,2}:)?\d{1,2}:\d{2})[\])]?(?:\s*[-–—|·:]?\s+|$)(.*)$/;
+  // YouTube's transcript panel also copies a spoken-out duration ("3 seconds", "1 minute, 5 seconds"): drop those.
+  const spokenTime = /^\d+\s+(hours?|minutes?|seconds?)(,\s*\d+\s+(hours?|minutes?|seconds?))*$/i;
+  const lines = text.split('\n').map((l) => l.trim()).filter((l) => l && !spokenTime.test(l));
+  const stamped = lines.filter((l) => stamp.test(l)).length;
+  if (stamped >= 3 && stamped >= lines.length * 0.15) {
+    const segs: TranscriptSegment[] = [];
+    let cur: TranscriptSegment | null = null;
+    for (const l of lines) {
+      const m = stamp.exec(l);
+      if (m) {
+        if (cur?.text) segs.push(cur);
+        cur = { t: parseVttTime(m[1]), text: m[2].trim() };
+      } else if (cur) cur.text += (cur.text ? ' ' : '') + l;
+      else cur = { t: 0, text: l };
+    }
+    if (cur?.text) segs.push(cur);
+    if (segs.length) return { paras: toParagraphs(segs), timed: true };
+  }
+
+  // Plain text: keep the paragraphs it has, splitting long ones at sentence ends (~120 words each).
+  const blocks = text.split(/\n\s*\n/).map((b) => b.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const chunks: string[] = [];
+  for (const b of blocks) {
+    const sentences = b.match(/[^.!?…]+(?:[.!?…]+["')\]’”]*|$)\s*/g) || [b];
+    let cur = '';
+    for (const s of sentences) {
+      cur += s;
+      if (cur.split(/\s+/).length >= 120) {
+        chunks.push(cur.trim());
+        cur = '';
+      }
+    }
+    if (cur.trim()) chunks.push(cur.trim());
+  }
+  // Text with no full stops (some auto-transcripts) would be one huge paragraph: cut it every 120 words.
+  for (let i = 0; i < chunks.length; i++) {
+    const ws = chunks[i].split(/\s+/);
+    if (ws.length > 250) chunks.splice(i, 1, ...Array.from({ length: Math.ceil(ws.length / 120) }, (_, j) => ws.slice(j * 120, j * 120 + 120).join(' ')));
+  }
+  const counts = chunks.map((c) => c.split(/\s+/).filter(Boolean).length);
+  const total = counts.reduce((a, b) => a + b, 0) || 1;
+  const secsPerWord = duration && duration > 0 ? duration / total : 60 / 150;
+  let before = 0;
+  const paras = chunks.map((c, i) => {
+    const t = Math.floor(before * secsPerWord);
+    before += counts[i];
+    return { t, text: c };
+  });
+  return { paras, timed: false };
+}

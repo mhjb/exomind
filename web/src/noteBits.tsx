@@ -9,7 +9,7 @@ import { cx, fmtTime, textFragmentLink, timeLink } from './util';
 
 // ---------- transcript ----------
 
-export function Transcript({ slug, url, highlight, article, segments }: { slug?: string; url?: string; highlight?: string; article?: boolean; segments?: TranscriptSegment[] }) {
+export function Transcript({ slug, url, highlight, article, segments, onAdd }: { slug?: string; url?: string; highlight?: string; article?: boolean; segments?: TranscriptSegment[]; onAdd?: () => void }) {
   const [segs, setSegs] = useState<TranscriptSegment[] | null>(segments ?? null);
   const [find, setFind] = useState(highlight?.replace(/"/g, '') || '');
   const firstHit = useRef<HTMLParagraphElement>(null);
@@ -24,7 +24,17 @@ export function Transcript({ slug, url, highlight, article, segments }: { slug?:
 
   if (!segs) return <div className="reader-loading" />;
   if (!segs.length && article) return <p className="muted">No article text was saved for this one.</p>;
-  if (!segs.length) return <p className="muted">No transcript was available for this one — YouTube had no captions. The summary was written from the title and description.</p>;
+  if (!segs.length)
+    return (
+      <div className="transcript-empty">
+        <p className="muted">No transcript was available for this one — YouTube had no captions. The summary was written from the title and description.</p>
+        {onAdd && (
+          <button className="btn btn-sm" onClick={onAdd}>
+            <Icon name="plus" size={14} /> Add a transcript
+          </button>
+        )}
+      </div>
+    );
 
   const terms = find
     .toLowerCase()

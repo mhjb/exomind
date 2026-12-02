@@ -132,7 +132,7 @@ New notes record who speaks in a `speakers:` frontmatter list. For older notes t
 
 - **"yt-dlp not found".** Run `brew install yt-dlp`, or set the full path in Settings.
 - **"Sign in to confirm you're not a bot".** Set *Use cookies from browser* to Chrome or Safari. Also keep yt-dlp current with `brew upgrade yt-dlp`, because YouTube changes often.
-- **No captions.** The note is still created from the title and description, and flagged as having no transcript.
+- **No captions.** The note is still created from the title and description, and flagged as having no transcript. If you find a transcript elsewhere, open the **Transcript** tab and click **Add a transcript** (or use **⋯ → Add a transcript / Replace transcript** on any video note). Paste the text or load an `.srt`, `.vtt` or `.txt` file; timestamps are kept when it has them (SRT, WebVTT, YouTube's *Show transcript* copy, or lines starting `12:34`), and otherwise estimated from the video's length. Tick the box to rewrite the summary from it; your *My notes* section is kept, and a replaced transcript goes to the vault's `.trash`.
 - **A failed item.** Open **Queue**, read the error and click **Retry**.
 
 ## Road map

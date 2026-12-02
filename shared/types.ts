@@ -32,7 +32,8 @@ export interface NoteMeta {
   works?: string[];
   gist?: string;
   transcript?: string; // relative path to transcript file
-  transcript_source?: 'manual' | 'auto' | 'none' | 'article';
+  transcript_source?: 'manual' | 'auto' | 'none' | 'article' | 'pasted';
+  transcript_estimated?: boolean; // pasted transcript had no timestamps: times are spread evenly over the video
   archived?: string; // articles: Wayback Machine snapshot the text came from, when the site blocked us
   archived_date?: string; // YYYY-MM-DD of that snapshot
   pasted?: boolean; // articles: the text was pasted in by hand because the page couldn't be fetched

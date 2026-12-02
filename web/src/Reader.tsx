@@ -24,6 +24,8 @@ export function Reader({ slug, tick, notes, highlight }: { slug: string; tick: n
   const [draft, setDraft] = useState('');
   const [draftTitle, setDraftTitle] = useState('');
   const [menu, setMenu] = useState(false);
+  const [addingTranscript, setAddingTranscript] = useState(false);
+  const [transcriptVersion, setTranscriptVersion] = useState(0);
   const dirty = editing && note && (draft !== note.body || draftTitle !== note.meta.title);
 
   useEffect(() => {
@@ -35,6 +37,8 @@ export function Reader({ slug, tick, notes, highlight }: { slug: string; tick: n
       })
       .catch(() => setMissing(true));
   }, [slug, tick]);
+
+  useEffect(() => setAddingTranscript(false), [slug]);
 
   // Where in the markdown to put the cursor when editing starts from a double-click.
   const startAt = useRef<number | null>(null);
@@ -213,6 +217,17 @@ export function Reader({ slug, tick, notes, highlight }: { slug: string; tick: n
                         >
                           <Icon name="link" size={14} /> Find connections again
                         </button>
+                        {!isArticle && (
+                          <button
+                            onClick={() => {
+                              setMenu(false);
+                              setTab('transcript');
+                              setAddingTranscript(true);
+                            }}
+                          >
+                            <Icon name="text" size={14} /> {m.transcript_source === 'none' || !m.transcript ? 'Add a transcript' : 'Replace transcript'}
+                          </button>
+                        )}
                         {m.transcript && (
                           <button
                             onClick={async () => {
@@ -244,7 +259,7 @@ export function Reader({ slug, tick, notes, highlight }: { slug: string; tick: n
             </div>
           </header>
 
-          {!editing && m.transcript && (
+          {!editing && (m.transcript || addingTranscript) && (
             <div className="tabs" role="tablist">
               <button role="tab" aria-selected={tab === 'notes'} className={cx('tab', tab === 'notes' && 'active')} onClick={() => setTab('notes')}>
                 Notes
@@ -253,6 +268,7 @@ export function Reader({ slug, tick, notes, highlight }: { slug: string; tick: n
                 {isArticle ? 'Article text' : 'Transcript'}
                 {m.transcript_source === 'auto' && <span className="tab-note">auto-captions</span>}
                 {m.transcript_source === 'none' && <span className="tab-note">none found</span>}
+                {m.transcript_source === 'pasted' && <span className="tab-note">{m.transcript_estimated ? 'added by you · times estimated' : 'added by you'}</span>}
                 {m.pasted && <span className="tab-note">pasted</span>}
                 {m.archived && <span className="tab-note" title={m.archived}>from archive{m.archived_date ? ` (${m.archived_date})` : ''}</span>}
               </button>
@@ -285,8 +301,20 @@ export function Reader({ slug, tick, notes, highlight }: { slug: string; tick: n
             <div className="note-body" onDoubleClick={(e) => editFromDoubleClick(e)}>
               <Markdown source={displayBody} />
             </div>
+          ) : addingTranscript ? (
+            <TranscriptForm
+              slug={slug}
+              replacing={!!m.transcript && m.transcript_source !== 'none'}
+              hasSummary={!!m.gist}
+              onCancel={() => setAddingTranscript(false)}
+              onDone={(n) => {
+                setNote(n);
+                setAddingTranscript(false);
+                setTranscriptVersion((v) => v + 1);
+              }}
+            />
           ) : (
-            <Transcript slug={slug} url={m.url} highlight={highlight} article={isArticle} />
+            <Transcript key={transcriptVersion} slug={slug} url={m.url} highlight={highlight} article={isArticle} onAdd={isArticle ? undefined : () => setAddingTranscript(true)} />
           )}
         </article>
 
@@ -613,4 +641,67 @@ function sourceOffset(md: string, sel: Selection | null): number | null {
     if (i >= 0 && (span > 0 || md.indexOf(probe, i + 1) < 0)) return i + before.length;
   }
   return null;
+}
+
+/** A transcript found elsewhere (a website, a subtitle file), pasted or loaded into a video note. */
+function TranscriptForm({ slug, replacing, hasSummary, onDone, onCancel }: { slug: string; replacing: boolean; hasSummary: boolean; onDone: (n: NoteFull) => void; onCancel: () => void }) {
+  const [text, setText] = useState('');
+  const [resummarise, setResummarise] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const file = useRef<HTMLInputElement>(null);
+  const words = text.split(/\s+/).filter(Boolean).length;
+  const timed = /-->/.test(text) || (text.match(/^\s*[[(]?(\d{1,2}:)?\d{1,2}:\d{2}\b/gm) || []).length >= 3;
+
+  async function load(f: File | undefined) {
+    if (!f) return;
+    if (f.size > 8_000_000) return toast('That file is too big to be a transcript.', 'error');
+    setText(await f.text());
+  }
+
+  async function submit() {
+    setBusy(true);
+    try {
+      const r = await api.setTranscript(slug, text, resummarise);
+      toast(r.queued ? 'Transcript saved. Re-summarising…' : 'Transcript saved');
+      onDone(await api.note(slug));
+    } catch (e) {
+      toast((e as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div
+      className="paste-form transcript-form"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        load(e.dataTransfer.files[0]);
+      }}
+    >
+      <p className="paste-hint">
+        Paste a transcript you found elsewhere, or load a subtitle file (.srt, .vtt or .txt). Timestamps are kept when it has them; without them, times are
+        estimated from the video’s length.{replacing ? ' The current transcript is moved to the vault’s .trash folder.' : ''}
+      </p>
+      <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Paste the transcript here, or drop a file on this box" rows={12} autoFocus />
+      <label className="transcript-form-check">
+        <input type="checkbox" checked={resummarise} onChange={(e) => setResummarise(e.target.checked)} />
+        <span>{hasSummary ? 'Rewrite the summary from this transcript' : 'Summarise from this transcript'} (your “My notes” section is kept)</span>
+      </label>
+      <div className="paste-actions">
+        <span className="muted">{words > 0 ? `${words.toLocaleString('en-NZ')} words${timed ? ', with timestamps' : ''}` : ''}</span>
+        <input ref={file} type="file" accept=".srt,.vtt,.txt,.sbv,text/plain,text/vtt" hidden onChange={(e) => load(e.target.files?.[0])} />
+        <button className="btn btn-sm" onClick={() => file.current?.click()} disabled={busy}>
+          Load a file
+        </button>
+        <button className="btn btn-sm" onClick={onCancel} disabled={busy}>
+          Cancel
+        </button>
+        <button className="btn btn-sm btn-primary" onClick={submit} disabled={busy || words < 30}>
+          Save transcript
+        </button>
+      </div>
+    </div>
+  );
 }

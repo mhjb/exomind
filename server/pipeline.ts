@@ -8,7 +8,7 @@ import { NotAnArticle, articleFromPaste, fetchArticle, isVideoUrl, normaliseUrl,
 import { budgetState, estimateSummaryCost } from './usage.ts';
 import { findConnections, summarise, type Candidate, type SummaryResult } from './llm.ts';
 import { relatedCandidates } from './search.ts';
-import { articleMarkdown, fmtTime, parseTranscriptMarkdown, textFragmentLink, timeLink, transcriptMarkdown } from './transcript.ts';
+import { articleMarkdown, fmtTime, parsePastedTranscript, parseTranscriptMarkdown, textFragmentLink, timeLink, transcriptMarkdown } from './transcript.ts';
 import { allEntries, myTagSet, dirs, findById, getEntry, getSection, readTranscript, uniqueSlug, writeNote, writeTranscript } from './vault.ts';
 import type { Connection, JobKind, NoteMeta, QueueItem } from '../shared/types.ts';
 import { parsePersonEntry, peopleList, personKey } from './names.ts';
@@ -268,6 +268,35 @@ async function runJob(item: QueueItem) {
     setStep(item, 'Finding connections');
     return reconnectNote(item.slug!);
   }
+}
+
+// ---------------- a transcript found elsewhere ----------------
+
+/**
+ * Save a transcript the user supplied for a video note (replacing whatever was there, which goes
+ * to the vault's .trash), and optionally queue a re-summary from it.
+ */
+export function setTranscript(slug: string, raw: string, resummarise: boolean) {
+  const e = getEntry(slug);
+  if (!e) throw new Error('No such note');
+  if (e.meta.type === 'article') throw new Error('This is an article: its text comes from the page itself.');
+  if (state.items.some((i) => i.slug === slug && i.status === 'processing'))
+    throw new Error('This note is being summarised right now. Try again once that has finished.');
+  const { paras, timed } = parsePastedTranscript(raw, e.meta.duration);
+  const words = paras.reduce((n, p) => n + p.text.split(/\s+/).filter(Boolean).length, 0);
+  if (words < 30) throw new Error('That’s too short to be a transcript.');
+
+  const old = readTranscript(e.meta, slug);
+  if (old && parseTranscriptMarkdown(old).length) {
+    const d = dirs();
+    fs.mkdirSync(d.trash, { recursive: true });
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    fs.writeFileSync(path.join(d.trash, `${slug}.transcript.${stamp}.md`), old);
+  }
+  const rel = writeTranscript(slug, transcriptMarkdown(e.meta.title, e.meta.url, paras, timed ? 'pasted' : 'pasted (times estimated)'));
+  writeNote(slug, { ...e.meta, transcript: rel, transcript_source: 'pasted', transcript_estimated: timed ? undefined : true }, e.body);
+  if (resummarise) addNoteJob('resummarise', slug);
+  return { paragraphs: paras.length, words, timed, queued: resummarise };
 }
 
 // ---------------- maintenance ----------------

@@ -45,6 +45,8 @@ export const api = {
   ) => req<NoteFull>('PUT', `/api/notes/${encodeURIComponent(slug)}`, patch),
   deleteNote: (slug: string) => req('DELETE', `/api/notes/${encodeURIComponent(slug)}`),
   transcript: (slug: string) => req<{ segments: TranscriptSegment[] }>('GET', `/api/notes/${encodeURIComponent(slug)}/transcript`),
+  setTranscript: (slug: string, text: string, resummarise: boolean) =>
+    req<{ paragraphs: number; words: number; timed: boolean; queued: boolean }>('PUT', `/api/notes/${encodeURIComponent(slug)}/transcript`, { text, resummarise }),
   resummarise: (slug: string) => req('POST', `/api/notes/${encodeURIComponent(slug)}/resummarise`),
   reconnect: (slug: string) => req('POST', `/api/notes/${encodeURIComponent(slug)}/reconnect`),
   search: (q: string) => req<SearchHit[]>('GET', `/api/search?q=${encodeURIComponent(q)}`),
