@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { AppStatus, NoteSummary, QueueItem, SearchHit, StarredPerson } from '../../shared/types';
+import type { AppStatus, NoteSummary, PeopleGraph, QueueItem, SearchHit, StarredPerson } from '../../shared/types';
 import { api, subscribe } from './api';
 import { Icon } from './icons';
 import { Reader } from './Reader';
@@ -10,6 +10,7 @@ import { SettingsView } from './SettingsView';
 import { UsageView } from './UsageView';
 import { PanelToggles, PanelsContext, useHiddenPanels } from './layout';
 import { MyTagsContext, useMyTags } from './myTags';
+import { PeopleView } from './PeopleView';
 import { StarredPeopleContext, matchesStarred, type StarredPeople } from './starredPeople';
 import { cx, fmtDate, fmtDuration, fmtReadTime, fmtTime, fmtUsd, go, href, tagStyle, useRoute, type Route } from './util';
 
@@ -122,6 +123,7 @@ export default function App() {
         {route.view === 'queue' && <QueueView queue={queue} status={status} reload={loadQueue} />}
         {route.view === 'graph' && <GraphView tick={tick} />}
         {route.view === 'tags' && <TagsView notes={notes || []} />}
+        {route.view === 'people' && <PeopleView tick={tick} />}
         {route.view === 'settings' && <SettingsView status={status} onSaved={loadQueue} />}
         {route.view === 'usage' && <UsageView tick={tick} status={status} />}
       </main>
@@ -154,6 +156,11 @@ function Sidebar({ route, notes, people, status, active, errors }: { route: Rout
     return [all.filter(([t]) => mine.has(t)), all.filter(([t]) => !mine.has(t)).slice(0, 10)];
   }, [notes, mine]);
   const starredCount = notes.filter((n) => n.starred).length;
+  // The ten starred people in the most notes; the People page lists the rest.
+  const topPeople = useMemo(
+    () => [...people].sort((a, b) => b.appears.length + b.mentioned.length - (a.appears.length + a.mentioned.length) || a.name.localeCompare(b.name)).slice(0, 10),
+    [people],
+  );
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -208,8 +215,10 @@ function Sidebar({ route, notes, people, status, active, errors }: { route: Rout
 
       {people.length > 0 && (
         <div className="nav-section">
-          <div className="nav-heading">Starred people</div>
-          {people.map((p) => (
+          <a className={cx('nav-heading', 'nav-heading-link', route.view === 'people' && 'active')} href="#/people" title="See everyone in your notes">
+            Starred people
+          </a>
+          {topPeople.map((p) => (
             <a
               key={p.key}
               className={cx('nav-tag', route.person === p.key && 'active')}
@@ -221,6 +230,9 @@ function Sidebar({ route, notes, people, status, active, errors }: { route: Rout
               <span className="count">{p.appears.length + p.mentioned.length || ''}</span>
             </a>
           ))}
+          <a className="nav-more" href="#/people">
+            {people.length > topPeople.length ? `${people.length - topPeople.length} more` : 'All people'}
+          </a>
         </div>
       )}
 
@@ -289,7 +301,17 @@ function Sidebar({ route, notes, people, status, active, errors }: { route: Rout
 
 function Library({ route, notes, people, tick }: { route: Route; notes: NoteSummary[] | null; people: StarredPerson[]; tick: number }) {
   const mine = useMyTags();
-  const person = route.person ? people.find((p) => p.key === route.person) : undefined;
+  // A person picked on the People page needn't be starred: look them up in the people graph.
+  const [others, setOthers] = useState<PeopleGraph['people']>([]);
+  const starredPerson = route.person ? people.find((p) => p.key === route.person) : undefined;
+  useEffect(() => {
+    if (route.person && !starredPerson) api.peopleGraph().then((g) => setOthers(g.people)).catch(() => {});
+  }, [route.person, !!starredPerson, tick]);
+  const person = useMemo(() => {
+    if (starredPerson || !route.person) return starredPerson;
+    const g = others.find((o) => o.id === route.person);
+    return g && { name: g.name, key: g.id, appears: g.appears, mentioned: g.mentioned };
+  }, [starredPerson, route.person, others]);
   const mentionedOnly = useMemo(() => new Set(person?.mentioned || []), [person]);
   const [q, setQ] = useState(route.q || '');
   const [hits, setHits] = useState<SearchHit[] | null>(null);
@@ -343,7 +365,7 @@ function Library({ route, notes, people, tick }: { route: Route; notes: NoteSumm
   }
 
   const filtering = route.tags.length > 0 || route.starred || !!route.person;
-  const listTitle = person ? person.name : route.person ? 'No longer starred' : route.starred ? 'Starred' : 'Library';
+  const listTitle = person ? person.name : route.person ? 'Person' : route.starred ? 'Starred' : 'Library';
   // Search results are narrowed by the same tag and star filters as the list.
   const allowed = filtering ? new Set(filtered.map((n) => n.slug)) : null;
   const shownHits = hits && allowed ? hits.filter((h) => allowed.has(h.slug)) : hits;

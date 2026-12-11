@@ -123,6 +123,11 @@ cite, em.work { font-style: italic; }
 
 .nav-section { margin-top: 20px; display: flex; flex-direction: column; }
 .nav-heading { margin: 0 0 6px 0; font-size: 12px; line-height: 16px; }
+/* The Starred people heading opens the People page */
+a.nav-heading-link { text-decoration: none; }
+a.nav-heading-link:hover, a.nav-heading-link.active { border-bottom-color: var(--ink); }
+.nav-more { display: flex; align-items: center; min-height: 24px; padding: 0 10px 0 18px; margin-left: -12px; font-size: 12px; color: var(--muted); text-decoration: none; }
+.nav-more:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--buttercup); text-decoration-thickness: 3px; text-underline-offset: 3px; }
 .nav-tag { display: flex; align-items: center; gap: 9px; min-height: 28px; padding: 0 10px 0 18px; margin-left: -12px; border-left: 4px solid transparent; text-decoration: none; color: var(--ink); font-size: 13px; }
 .nav-tag:hover { background: var(--receipt); }
 .nav-tag.active { background: var(--receipt); border-left-color: var(--buttercup); font-weight: 600; }
@@ -465,6 +470,15 @@ mark { background: var(--buttercup); color: var(--ink); padding: 0 1px; }
 .tag-bar i { display: block; height: 100%; background: var(--tc, var(--ink)); }
 .tag-card ul { list-style: none; margin: 0; padding: 0; font-size: 12.5px; line-height: 18px; color: var(--ink); display: flex; flex-direction: column; gap: 2px; }
 .tag-card li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* People page: tag-card layout, with a star to toggle and the name linking to their notes */
+.people-filter { border: 1px solid var(--concrete); padding: 0 8px; min-height: var(--control-sm); font-size: 13px; width: 180px; }
+.people-group-count { font-family: var(--mono); font-weight: 400; letter-spacing: 0; color: var(--muted); margin-left: 6px; }
+.person-card-name { font-weight: 600; display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.person-card-name a { color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-card-name a:hover { text-decoration: underline; text-decoration-color: var(--buttercup); text-decoration-thickness: 3px; text-underline-offset: 3px; }
+.person-card .tag-bar { margin: 8px 0 6px; }
+.person-card-meta { font-size: 12.5px; line-height: 18px; color: var(--muted); }
 
 .settings fieldset { border: 0; border-top: 1px solid var(--concrete); padding: 16px 0 20px; margin: 0; display: flex; flex-direction: column; gap: 14px; }
 .settings legend { float: left; margin: 0 0 4px; }

@@ -3,12 +3,12 @@ import type React from 'react';
 
 // ---------- tiny hash router ----------
 export interface Route {
-  view: 'library' | 'queue' | 'graph' | 'tags' | 'settings' | 'usage';
+  view: 'library' | 'queue' | 'graph' | 'tags' | 'people' | 'settings' | 'usage';
   slug?: string;
   tags: string[]; // notes must carry every one of these tags
   q?: string;
   starred?: boolean;
-  person?: string; // matching key of a starred person: their notes only
+  person?: string; // matching key of a person (starred or from the People page): their notes only
 }
 
 export function parseHash(h = location.hash): Route {
@@ -20,7 +20,7 @@ export function parseHash(h = location.hash): Route {
   if (params.get('invest') === '1' && !tags.includes('investment')) tags.push('investment');
   const base = { tags, q: params.get('q') || undefined, starred: params.get('starred') === '1', person: params.get('person') || undefined };
   if (parts[0] === 'note') return { view: 'library', slug: parts[1], ...base };
-  if (['queue', 'graph', 'tags', 'settings', 'usage'].includes(parts[0])) return { view: parts[0] as Route['view'], tags: [] };
+  if (['queue', 'graph', 'tags', 'people', 'settings', 'usage'].includes(parts[0])) return { view: parts[0] as Route['view'], tags: [] };
   return { view: 'library', ...base };
 }
 
